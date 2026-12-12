@@ -3261,7 +3261,7 @@ final class ASRService: ObservableObject {
             if !self.isAsrReady, !forDictionaryTraining {
                 DebugLogger.shared.info("Model not ready at start; preloading in background while recording", source: "ASRService")
                 Task { [weak self] in
-                    try? await self?.ensureAsrReady(source: .dictation)
+                    try? await self?.ensureAsrReady()
                 }
             }
 

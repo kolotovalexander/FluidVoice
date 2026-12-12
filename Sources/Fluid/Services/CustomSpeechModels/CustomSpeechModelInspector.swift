@@ -16,7 +16,7 @@ nonisolated enum CustomSpeechModelInspector {
     static func inspect(_ url: URL) throws -> CustomSpeechModelInspection {
         try Transcribe.initBackends()
         let model = try Model(path: url.path)
-        let capabilities = model.capabilities
+        let capabilities = try model.capabilities
         return CustomSpeechModelInspection(
             architecture: model.arch,
             languageCodes: capabilities.languages,

@@ -137,13 +137,6 @@ enum VoiceEngineLanguageCatalog {
         self.allLanguages(availableModels: availableModels).first { $0.id == id }
     }
 
-    /// Display name for a language ID without walking any routes; falls back to the system name.
-    static func displayName(forLanguageID id: String) -> String {
-        self.languageDefinitions.first { $0.id == id }?.displayName
-            ?? Locale(identifier: "en").localizedString(forLanguageCode: id)
-            ?? id
-    }
-
     /// Every language a model can transcribe, derived from the same routes onboarding uses.
     static func languages(
         supportedBy model: SettingsStore.SpeechModel,
