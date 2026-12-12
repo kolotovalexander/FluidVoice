@@ -1,4 +1,6 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Keep the model list stable while the user tries different dictation languages.
 struct SpeechModelPickerContent {
@@ -28,6 +30,10 @@ struct SpeechModelPicker: View {
     @State private var drafts: [SettingsStore.SpeechModel: VoiceEngineLanguageRoute.LanguageBinding] = [:]
     @State private var choices: [SettingsStore.SpeechModel: [VoiceEngineLanguageRoute.LanguageBinding]] = [:]
     @State private var removalTarget: SettingsStore.SpeechModel?
+    @State private var selectedCustomModelID: UUID?
+    @State private var customRemovalTarget: CustomSpeechModel?
+    @State private var isEnteringCustomLink = false
+    @State private var customLinkText = ""
     @State private var sort = ModelPickerSort.suggested
 
     init(viewModel: VoiceEngineSettingsViewModel, settings: SettingsStore, memoryBytes: UInt64?, close: @escaping () -> Void) {
@@ -36,6 +42,12 @@ struct SpeechModelPicker: View {
         self.memoryBytes = memoryBytes
         self.close = close
         self._selectedModel = State(initialValue: settings.selectedSpeechModel)
+        self._selectedCustomModelID = State(initialValue: settings.selectedSpeechModel == .customGGUF ? settings.selectedCustomSpeechModel?.id : nil)
+    }
+
+    private var selectedCustomModel: CustomSpeechModel? {
+        guard let id = self.selectedCustomModelID else { return nil }
+        return self.viewModel.customModels.models.first(where: { $0.id == id })
     }
 
     private var language: VoiceEngineLanguageRoute.LanguageBinding {
@@ -76,18 +88,26 @@ struct SpeechModelPicker: View {
         } list: {
             ModelPickerListHeader(columns: Self.columns)
             ForEach(rows) { row in
-                ModelPickerRowView(row: row, columns: Self.columns, best: best, isSelected: row.id == self.selectedModel.id, isFirst: row.id == rows.first?.id) {
-                    if let model = SettingsStore.SpeechModel(rawValue: row.id) { self.selectedModel = model }
+                ModelPickerRowView(row: row, columns: Self.columns, best: best, isSelected: self.selectedCustomModelID == nil && row.id == self.selectedModel.id, isFirst: row.id == rows.first?.id) {
+                    if let model = SettingsStore.SpeechModel(rawValue: row.id) {
+                        self.selectedCustomModelID = nil
+                        self.selectedModel = model
+                    }
                 }
             }
+            self.customModelsListSection
         } detail: {
-            if rows.isEmpty, self.content != nil {
+            if let custom = self.selectedCustomModel {
+                self.customDetail(custom)
+            } else if rows.isEmpty, self.content != nil {
                 Text("No models match this provider.").fluidText(.body)
             } else if !rows.isEmpty {
                 self.detail(self.selectedModel)
             }
         } footer: {
-            if rows.isEmpty {
+            if let custom = self.selectedCustomModel {
+                self.customFooter(custom)
+            } else if rows.isEmpty {
                 Spacer()
                 Button("Done", action: self.close).fluidAction(size: .large)
             } else {
@@ -104,6 +124,17 @@ struct SpeechModelPicker: View {
             Button("Remove", role: .destructive) { self.viewModel.deleteSpeechModel(model) }
         } message: { model in
             Text("This removes the files for \(model.humanReadableName) from this Mac.")
+        }
+        .alert("Remove custom model?", isPresented: Binding(get: { self.customRemovalTarget != nil }, set: { if !$0 { self.customRemovalTarget = nil } }), presenting: self.customRemovalTarget) { model in
+            Button("Cancel", role: .cancel) {}
+            Button("Remove", role: .destructive) {
+                self.viewModel.customModels.remove(model.id)
+                if self.selectedCustomModelID == model.id {
+                    self.selectedCustomModelID = self.viewModel.customModels.models.first?.id
+                }
+            }
+        } message: { model in
+            Text("This deletes \(model.displayName) from this Mac.")
         }
         .onAppear { self.viewModel.refreshCatalog() }
         .task(id: self.memoryBytes) {
@@ -270,6 +301,184 @@ struct SpeechModelPicker: View {
             .fluidAction(.primary, size: .large)
             .keyboardShortcut(.defaultAction)
             .disabled(self.viewModel.areSpeechModelActionsBlocked)
+        }
+    }
+
+    @ViewBuilder
+    private var customModelsListSection: some View {
+        FluidHairline()
+            .padding(.top, 8)
+            .padding(.bottom, 6)
+
+        HStack(spacing: 6) {
+            Text("Custom Models")
+                .fluidText(.label)
+                .foregroundStyle(self.theme.look.tertiaryText)
+            Spacer(minLength: 4)
+            Menu {
+                Button("Choose GGUF file…") {
+                    self.chooseCustomGGUFFile()
+                }
+                Button("Download from Hugging Face…") {
+                    self.isEnteringCustomLink = true
+                }
+            } label: {
+                Label("Add", systemImage: "plus")
+            }
+            .fluidDropdownStyle(appearance: .text)
+            .disabled(self.viewModel.customModels.isBusy)
+        }
+        .padding(.horizontal, self.theme.metrics.spacing.md)
+        .padding(.bottom, 4)
+
+        if self.isEnteringCustomLink {
+            VStack(alignment: .leading, spacing: 6) {
+                TextField("owner/repo or .gguf URL", text: self.$customLinkText)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { self.submitCustomLink() }
+                HStack(spacing: 6) {
+                    Button("Download") { self.submitCustomLink() }
+                        .fluidAction(.primary)
+                        .disabled(self.customLinkText.trimmingCharacters(in: .whitespaces).isEmpty || self.viewModel.customModels.isBusy)
+                    Button("Cancel") {
+                        self.isEnteringCustomLink = false
+                        self.customLinkText = ""
+                    }
+                    .fluidAction()
+                }
+            }
+            .padding(.horizontal, self.theme.metrics.spacing.md)
+            .padding(.bottom, 6)
+        }
+
+        if case let .failed(error) = self.viewModel.customModels.operation {
+            Text(error)
+                .fluidText(.label)
+                .foregroundStyle(.red)
+                .padding(.horizontal, self.theme.metrics.spacing.md)
+                .padding(.bottom, 4)
+        }
+
+        if self.viewModel.customModels.models.isEmpty {
+            Text("No custom GGUF models yet.")
+                .fluidText(.label)
+                .foregroundStyle(self.theme.look.tertiaryText)
+                .padding(.horizontal, self.theme.metrics.spacing.md)
+                .padding(.vertical, 6)
+        } else {
+            ForEach(self.viewModel.customModels.models) { model in
+                let isSelected = self.selectedCustomModelID == model.id
+                let isInUse = self.viewModel.customModels.isActive(model)
+                Button {
+                    self.selectedCustomModelID = model.id
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "cpu")
+                            .font(.system(size: 13))
+                            .foregroundStyle(isSelected ? self.theme.look.text : self.theme.look.secondaryText)
+                            .frame(width: 20)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.displayName)
+                                .fluidText(.body)
+                                .foregroundStyle(self.theme.look.text)
+                                .lineLimit(1)
+                            Text(model.architecture)
+                                .fluidText(.label)
+                                .foregroundStyle(self.theme.look.tertiaryText)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 4)
+                        if isInUse {
+                            Text("In use")
+                                .fluidText(.label)
+                                .foregroundStyle(self.theme.look.secondaryText)
+                        }
+                    }
+                    .padding(.horizontal, self.theme.metrics.spacing.md)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(isSelected ? self.theme.look.text.opacity(0.10) : Color.clear)
+                    )
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 6)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func customDetail(_ model: CustomSpeechModel) -> some View {
+        let langs = model.languageCodes.isEmpty
+            ? "Auto-detected"
+            : model.languageCodes.map { VoiceEngineLanguageCatalog.displayName(forLanguageID: $0) }.joined(separator: ", ")
+        let size = ByteCountFormatter.string(fromByteCount: model.byteCount, countStyle: .file)
+
+        ModelPickerDetailHeader(
+            title: model.displayName,
+            logo: .speech(.customGGUF),
+            summary: "Local GGUF speech model run by transcribe.cpp on this Mac."
+        )
+        FluidFactRow(label: "Languages", value: langs)
+        FluidFactRow(label: "Engine", value: model.architecture)
+        FluidFactRow(label: "Size", value: size)
+        FluidFactRow(label: "Meetings", value: model.providesWordTimings ? "Supported (word timings)" : "Dictation only")
+        FluidFactRow(label: "Downloaded files") {
+            Button("Remove…") { self.customRemovalTarget = model }.fluidAction()
+        }
+        .disabled(self.viewModel.areSpeechModelActionsBlocked)
+    }
+
+    @ViewBuilder
+    private func customFooter(_ model: CustomSpeechModel) -> some View {
+        let active = self.viewModel.customModels.isActive(model)
+        if active {
+            Spacer(minLength: 0)
+            Button("Done", action: self.close)
+                .fluidAction(.primary, size: .large)
+                .keyboardShortcut(.cancelAction)
+        } else {
+            Spacer(minLength: 0)
+            Button("Cancel", action: self.close)
+                .fluidAction(size: .large)
+                .keyboardShortcut(.cancelAction)
+            Button("Use this model") {
+                self.viewModel.customModels.use(model.id)
+                self.close()
+            }
+            .fluidAction(.primary, size: .large)
+            .keyboardShortcut(.defaultAction)
+            .disabled(self.viewModel.areSpeechModelActionsBlocked)
+        }
+    }
+
+    private func chooseCustomGGUFFile() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        if let ggufType = UTType(filenameExtension: "gguf") {
+            panel.allowedContentTypes = [ggufType]
+        }
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            Task { @MainActor in
+                await self.viewModel.customModels.addLocalFile(url)
+                if let activeID = self.settings.selectedCustomSpeechModel?.id {
+                    self.selectedCustomModelID = activeID
+                }
+            }
+        }
+    }
+
+    private func submitCustomLink() {
+        let trimmed = self.customLinkText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        self.isEnteringCustomLink = false
+        self.customLinkText = ""
+        Task { @MainActor in
+            await self.viewModel.customModels.resolveHuggingFaceInput(trimmed)
         }
     }
 }

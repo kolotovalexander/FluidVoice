@@ -75,17 +75,6 @@ struct ModelsScreen: View {
                 self.modelsDetail {
                     self.enhancementContent(.editMode)
                 }
-            case .customModels:
-                self.modelsDetail {
-                    CustomSpeechModelsSection(
-                        controller: self.speech.customModels,
-                        settings: self.settings,
-                        theme: self.theme,
-                        titleColor: Color(nsColor: .labelColor),
-                        secondaryColor: Color(nsColor: .secondaryLabelColor),
-                        isActionBlocked: self.speech.areSpeechModelActionsBlocked
-                    )
-                }
             }
         }
         .onChange(of: self.section, initial: true) { _, section in
@@ -158,47 +147,18 @@ struct ModelsScreen: View {
                     Grid(alignment: .topLeading, horizontalSpacing: spacing, verticalSpacing: spacing) {
                         GridRow { self.modelCards }
                         GridRow { self.settingsCards }
-                        GridRow {
-                            self.editModeCard
-                            self.customModelsCard
-                        }
+                        GridRow { self.editModeCard }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     VStack(alignment: .leading, spacing: spacing) {
                         self.modelCards
                         self.settingsCards
                         self.editModeCard
-                        self.customModelsCard
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .fluidPageContent(width: .expanding)
-        }
-    }
-
-    private var customModelsCard: some View {
-        let count = self.settings.customSpeechModels.count
-        let activeCustom = self.settings.selectedSpeechModel == .customGGUF
-            ? self.settings.selectedCustomSpeechModel
-            : nil
-        return ModelsCard(
-            symbol: .glyph("cpu"),
-            title: "Custom Models",
-            detail: activeCustom?.displayName ?? (count > 0 ? "\(count) local GGUF \(count == 1 ? "model" : "models")" : "Local GGUF speech models"),
-            placement: .onDevice,
-            status: activeCustom != nil ? "Active" : nil,
-            actionTitle: "Open",
-            info: ModelsCardInfo(
-                topic: "Custom Models",
-                heading: "Bring your own GGUF speech model",
-                lines: [
-                    "Run any transcribe.cpp GGUF model locally, such as GigaAM v4 or Parakeet.",
-                    "Models with word timings also work in FluidMeet meetings.",
-                ]
-            )
-        ) {
-            self.section = .customModels
         }
     }
 
