@@ -1712,10 +1712,10 @@
 		};
 		7C9A71002F58B00000FB7CAF /* XCRemoteSwiftPackageReference "transcribe-cpp-swift" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/altic-dev/transcribe-cpp-swift.git";
+			repositoryURL = "https://github.com/kolotovalexander/transcribe-cpp-swift.git";
 			requirement = {
 				kind = exactVersion;
-				version = 0.1.2;
+				version = 0.6.0;
 			};
 		};
 		7CE006BB2E80EBE600DDCCD6 /* XCRemoteSwiftPackageReference "AppUpdater" */ = {

@@ -127,6 +127,10 @@ extension VoiceEngineSettingsView {
                                 secondaryColor: self.voiceEngineSecondaryText,
                                 isActionBlocked: self.viewModel.areSpeechModelActionsBlocked
                             )
+
+                            Divider().padding(.vertical, 2)
+
+                            self.modelIdleUnloadSection
                         }
                         .padding(12)
                         .background(
@@ -903,4 +907,33 @@ extension VoiceEngineSettingsView {
 
 extension Notification.Name {
     static let openCustomDictionaryFromVoiceEngine = Notification.Name("OpenCustomDictionaryFromVoiceEngine")
+
+    var modelIdleUnloadSection: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Unload Models When Idle")
+                    .font(self.theme.typography.bodyStrong)
+                    .foregroundStyle(self.voiceEngineTitleText)
+                Text("Frees memory after a break. Models reload in the background as soon as you start dictating.")
+                    .font(self.theme.typography.bodySmall)
+                    .foregroundStyle(self.voiceEngineSecondaryText)
+            }
+            Spacer()
+            Picker("", selection: self.$settings.modelIdleUnloadMinutes) {
+                ForEach(SettingsStore.modelIdleUnloadMinuteOptions, id: \.self) { minutes in
+                    Text(minutes == 0 ? "Never" : "\(minutes) min").tag(minutes)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .frame(width: 96)
+            .onChange(of: self.settings.modelIdleUnloadMinutes) { _, _ in
+                IdleModelUnloader.shared.recordActivity()
+            }
+            Button("Unload Now") {
+                Task { await IdleModelUnloader.shared.unloadNow() }
+            }
+            .help("Release speech and private AI models right away.")
+        }
+    }
 }

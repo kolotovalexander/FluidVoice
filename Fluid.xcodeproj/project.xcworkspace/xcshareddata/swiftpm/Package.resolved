@@ -317,10 +317,10 @@
     {
       "identity" : "transcribe-cpp-swift",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/altic-dev/transcribe-cpp-swift.git",
+      "location" : "https://github.com/kolotovalexander/transcribe-cpp-swift.git",
       "state" : {
-        "revision" : "a16df2905f9c715344374fd2d8dd97c2712a6d96",
-        "version" : "0.1.2"
+        "revision" : "0ecf4ef52111e2d684f062e66b23f9c3b3f86665",
+        "version" : "0.6.0"
       }
     },
     {
