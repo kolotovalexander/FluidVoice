@@ -142,22 +142,77 @@ struct ModelsScreen: View {
     private var cardsPage: some View {
         let spacing = self.theme.metrics.spacing.md
         return ScrollView(.vertical) {
-            ViewThatFits(in: .horizontal) {
-                Grid(alignment: .topLeading, horizontalSpacing: spacing, verticalSpacing: spacing) {
-                    GridRow { self.modelCards }
-                    GridRow { self.settingsCards }
-                    GridRow { self.editModeCard }
+            VStack(alignment: .leading, spacing: spacing) {
+                ViewThatFits(in: .horizontal) {
+                    Grid(alignment: .topLeading, horizontalSpacing: spacing, verticalSpacing: spacing) {
+                        GridRow { self.modelCards }
+                        GridRow { self.settingsCards }
+                        GridRow { self.editModeCard }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: spacing) {
+                        self.modelCards
+                        self.settingsCards
+                        self.editModeCard
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                VStack(alignment: .leading, spacing: spacing) {
-                    self.modelCards
-                    self.settingsCards
-                    self.editModeCard
-                }
-                .fixedSize(horizontal: false, vertical: true)
+
+                self.customModelsAndIdleUnloadCard
             }
             .fluidPageContent(width: .expanding)
         }
+    }
+
+    private var customModelsAndIdleUnloadCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            CustomSpeechModelsSection(
+                controller: self.speech.customModels,
+                settings: self.settings,
+                theme: self.theme,
+                titleColor: Color(nsColor: .labelColor),
+                secondaryColor: Color(nsColor: .secondaryLabelColor),
+                isActionBlocked: self.speech.areSpeechModelActionsBlocked
+            )
+
+            Divider().padding(.vertical, 2)
+
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Unload Models When Idle")
+                        .font(self.theme.typography.bodyStrong)
+                        .foregroundStyle(Color(nsColor: .labelColor))
+                    Text("Frees memory after a break. Models reload in the background as soon as you start dictating.")
+                        .font(self.theme.typography.bodySmall)
+                        .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                }
+                Spacer()
+                Picker("", selection: self.$settings.modelIdleUnloadMinutes) {
+                    ForEach(SettingsStore.modelIdleUnloadMinuteOptions, id: \.self) { minutes in
+                        Text(minutes == 0 ? "Never" : "\(minutes) min").tag(minutes)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 96)
+                .onChange(of: self.settings.modelIdleUnloadMinutes) { _, _ in
+                    IdleModelUnloader.shared.recordActivity()
+                }
+                Button("Unload Now") {
+                    Task { await IdleModelUnloader.shared.unloadNow() }
+                }
+                .help("Release speech and private AI models right away.")
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(self.theme.palette.cardBackground.opacity(0.9))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(self.theme.palette.cardBorder.opacity(0.3), lineWidth: 1)
+                )
+        )
     }
 
     private var cleanupStylesPage: some View {
@@ -205,7 +260,9 @@ struct ModelsScreen: View {
         ModelsCard(
             symbol: .logo(.speech(self.settings.selectedSpeechModel)),
             title: "Speech model",
-            detail: self.settings.selectedSpeechModel.humanReadableName,
+            detail: self.settings.selectedSpeechModel == .customGGUF
+                ? (self.settings.selectedCustomSpeechModel?.displayName ?? self.settings.selectedSpeechModel.humanReadableName)
+                : self.settings.selectedSpeechModel.humanReadableName,
             placement: self.usesAppleServers ? .mayUseAppleServers : .onDevice,
             status: self.speechStatus,
             actionTitle: "Change",
