@@ -903,10 +903,6 @@ extension VoiceEngineSettingsView {
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(self.theme.palette.cardBorder.opacity(0.5), lineWidth: 1))
         )
     }
-}
-
-extension Notification.Name {
-    static let openCustomDictionaryFromVoiceEngine = Notification.Name("OpenCustomDictionaryFromVoiceEngine")
 
     var modelIdleUnloadSection: some View {
         HStack(alignment: .center) {
@@ -936,4 +932,8 @@ extension Notification.Name {
             .help("Release speech and private AI models right away.")
         }
     }
+}
+
+extension Notification.Name {
+    static let openCustomDictionaryFromVoiceEngine = Notification.Name("OpenCustomDictionaryFromVoiceEngine")
 }
