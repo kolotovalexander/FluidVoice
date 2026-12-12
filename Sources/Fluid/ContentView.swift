@@ -1170,9 +1170,12 @@ struct ContentView: View {
 
     private func currentTranscriptionModelInfo() -> (provider: String, model: String) {
         let selectedModel = SettingsStore.shared.selectedSpeechModel
+        let modelName = selectedModel == .customGGUF
+            ? (SettingsStore.shared.selectedCustomSpeechModel?.displayName ?? selectedModel.rawValue)
+            : selectedModel.rawValue
         return (
             provider: selectedModel.provider.rawValue.lowercased(),
-            model: selectedModel.rawValue
+            model: modelName
         )
     }
 
@@ -3549,6 +3552,7 @@ struct ContentView: View {
                 windowTitle: appInfo.windowTitle,
                 wasAIProcessed: postProcessingModel != nil && aiFallbackReason == nil,
                 processingModel: postProcessingModel,
+                speechModel: transcriptionModelInfo.model,
                 transcriptionDurationMilliseconds: transcriptionDurationMilliseconds,
                 parakeetProcessingDurationMilliseconds: parakeetProcessingDurationMilliseconds,
                 aiProcessingDurationMilliseconds: aiProcessingDurationMilliseconds,
@@ -3583,6 +3587,7 @@ struct ContentView: View {
                 windowTitle: appInfo.windowTitle,
                 wasAIProcessed: false,
                 processingModel: nil,
+                speechModel: transcriptionModelInfo.model,
                 transcriptionDurationMilliseconds: transcriptionDurationMilliseconds
             )
             self.persistDictationAudioIfNeeded(audioSnapshot, entryID: id, timestamp: timestamp, model: transcriptionModelInfo.model)
