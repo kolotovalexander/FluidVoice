@@ -55,6 +55,7 @@ enum ModelsSection {
     case cloudProviders
     case cleanupStyles
     case editMode
+    case customModels
 }
 
 enum SettingsSection: String, CaseIterable, Identifiable, Hashable {

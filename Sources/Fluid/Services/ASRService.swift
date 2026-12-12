@@ -6792,6 +6792,7 @@ final class ASRService: ObservableObject {
             DebugLogger.shared.info("Total initialization time: \(String(format: "%.1f", totalDuration)) seconds", source: "ASRService")
 
             self.isAsrReady = true
+            IdleModelUnloader.shared.recordActivity()
             if !SettingsStore.shared.onboardingCompleted,
                SettingsStore.shared.analyticsOnboardingOrigin == .firstRun
             {
