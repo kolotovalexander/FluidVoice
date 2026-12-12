@@ -187,7 +187,7 @@ struct ModelsScreen: View {
                         .foregroundStyle(Color(nsColor: .secondaryLabelColor))
                 }
                 Spacer()
-                Picker("", selection: self.$settings.modelIdleUnloadMinutes) {
+                SwiftUI.Picker("", selection: self.$settings.modelIdleUnloadMinutes) {
                     ForEach(SettingsStore.modelIdleUnloadMinuteOptions, id: \.self) { minutes in
                         Text(minutes == 0 ? "Never" : "\(minutes) min").tag(minutes)
                     }
